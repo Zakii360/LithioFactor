@@ -35,6 +35,10 @@ class MainActivity : ComponentActivity() {
     var refreshVersion by mutableIntStateOf(0)
         private set
 
+    fun requestRefresh() {
+        refreshVersion++
+    }
+
     private var pendingWidgetId = -1
 
     private val packageChanges = object : BroadcastReceiver() {
@@ -104,8 +108,12 @@ class MainActivity : ComponentActivity() {
     private val widgetPicker = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
+        val allocatedId = pendingWidgetId
         val returnedId = result.data?.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, -1) ?: -1
-        val id = if (returnedId != -1) returnedId else pendingWidgetId
+        val id = if (returnedId != -1) returnedId else allocatedId
+        if (returnedId != -1 && allocatedId != -1 && returnedId != allocatedId) {
+            widgetHost.deleteAppWidgetId(allocatedId)
+        }
         var configuring = false
         if (result.resultCode == Activity.RESULT_OK && id != -1) {
             val info = AppWidgetManager.getInstance(this).getAppWidgetInfo(id)

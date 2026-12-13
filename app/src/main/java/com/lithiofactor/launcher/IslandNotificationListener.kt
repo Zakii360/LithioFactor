@@ -94,6 +94,11 @@ class IslandNotificationListener : NotificationListenerService() {
         latestNotificationCount = 0
         publish("LithioFactor", "Notification access is off", media = false, playing = false)
         super.onListenerDisconnected()
+        runCatching {
+            NotificationListenerService.requestRebind(
+                ComponentName(this, IslandNotificationListener::class.java)
+            )
+        }
     }
 
     private fun refreshActiveSessions() {
