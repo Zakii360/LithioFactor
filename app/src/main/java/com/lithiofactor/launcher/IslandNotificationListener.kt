@@ -19,6 +19,15 @@ import androidx.core.content.ContextCompat
 class IslandNotificationListener : NotificationListenerService() {
     companion object {
         const val ACTION_MEDIA_CONTROL = "com.lithiofactor.launcher.MEDIA_CONTROL"
+
+        @Volatile var latestTitle: String = "LithioFactor"
+            private set
+        @Volatile var latestDetail: String = "Live activities ready"
+            private set
+        @Volatile var latestIsMedia: Boolean = false
+            private set
+        @Volatile var latestIsPlaying: Boolean = false
+            private set
     }
 
     private var sessionManager: MediaSessionManager? = null
@@ -151,11 +160,15 @@ class IslandNotificationListener : NotificationListenerService() {
     }
 
     private fun sendIslandUpdate(title: String, detail: String, media: Boolean, playing: Boolean) {
+        latestTitle = title.take(70)
+        latestDetail = detail.take(110)
+        latestIsMedia = media
+        latestIsPlaying = playing
         sendBroadcast(
             Intent(IslandOverlayService.ACTION_UPDATE)
                 .setPackage(packageName)
-                .putExtra("title", title.take(70))
-                .putExtra("detail", detail.take(110))
+                .putExtra("title", latestTitle)
+                .putExtra("detail", latestDetail)
                 .putExtra("media", media)
                 .putExtra("playing", playing)
         )

@@ -61,6 +61,10 @@ class IslandOverlayService : Service() {
         }
 
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
+        latestTitle = IslandNotificationListener.latestTitle
+        latestDetail = IslandNotificationListener.latestDetail
+        isMedia = IslandNotificationListener.latestIsMedia
+        isPlaying = IslandNotificationListener.latestIsPlaying
         ContextCompat.registerReceiver(this, updates, IntentFilter(ACTION_UPDATE), ContextCompat.RECEIVER_NOT_EXPORTED)
         createPill()
     }

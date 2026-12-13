@@ -756,7 +756,7 @@ private fun LithioFactorLauncher(
                             "Floating live activity and notification pill",
                             Icons.Default.Circle
                         ) {
-                            if (islandEnabled && Settings.canDrawOverlays(context)) {
+                            if (islandEnabled) {
                                 activity.disableIsland()
                                 islandEnabled = false
                             } else {
