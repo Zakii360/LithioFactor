@@ -1,5 +1,6 @@
 package com.lithiofactor.launcher
 
+import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
@@ -21,11 +22,15 @@ class IslandNotificationListener : NotificationListenerService() {
 
         @Volatile var latestTitle: String = "LithioFactor"
             private set
-        @Volatile var latestDetail: String = "Live activities ready"
+        @Volatile var latestDetail: String = "Your live activities appear here"
             private set
         @Volatile var latestIsMedia: Boolean = false
             private set
         @Volatile var latestIsPlaying: Boolean = false
+            private set
+        @Volatile var latestNotificationCount: Int = 0
+            private set
+        @Volatile var latestNotificationIntent: PendingIntent? = null
             private set
     }
 
@@ -33,8 +38,12 @@ class IslandNotificationListener : NotificationListenerService() {
     private var activeController: MediaController? = null
 
     private val controllerCallback = object : MediaController.Callback() {
-        override fun onMetadataChanged(metadata: MediaMetadata?) = publishMedia()
-        override fun onPlaybackStateChanged(state: PlaybackState?) = publishMedia()
+        override fun onMetadataChanged(metadata: MediaMetadata?) = publishBestContent()
+        override fun onPlaybackStateChanged(state: PlaybackState?) = publishBestContent()
+        override fun onSessionDestroyed() {
+            setActiveController(null)
+            publishBestContent()
+        }
     }
 
     private val sessionsChanged = MediaSessionManager.OnActiveSessionsChangedListener { controllers ->
@@ -73,11 +82,7 @@ class IslandNotificationListener : NotificationListenerService() {
                 Handler(Looper.getMainLooper())
             )
             refreshActiveSessions()
-            runCatching {
-                activeNotifications.orEmpty().forEach { notification ->
-                    if (notification.packageName != packageName) onNotificationPosted(notification)
-                }
-            }
+            publishBestContent()
         }
     }
 
@@ -85,12 +90,15 @@ class IslandNotificationListener : NotificationListenerService() {
         runCatching { sessionManager?.removeOnActiveSessionsChangedListener(sessionsChanged) }
         setActiveController(null)
         sessionManager = null
+        latestNotificationIntent = null
         super.onListenerDisconnected()
     }
 
     private fun refreshActiveSessions() {
         val controllers = runCatching {
-            sessionManager?.getActiveSessions(ComponentName(this, IslandNotificationListener::class.java)).orEmpty()
+            sessionManager?.getActiveSessions(
+                ComponentName(this, IslandNotificationListener::class.java)
+            ).orEmpty()
         }.getOrDefault(emptyList())
         chooseController(controllers)
     }
@@ -106,58 +114,86 @@ class IslandNotificationListener : NotificationListenerService() {
     }
 
     private fun setActiveController(controller: MediaController?) {
-        if (activeController == controller) {
-            publishMedia()
-            return
-        }
-        activeController?.unregisterCallback(controllerCallback)
+        if (activeController == controller) return
+        runCatching { activeController?.unregisterCallback(controllerCallback) }
         activeController = controller
-        activeController?.registerCallback(controllerCallback)
-        publishMedia()
+        runCatching { activeController?.registerCallback(controllerCallback) }
     }
 
-    private fun publishMedia() {
-        val controller = activeController ?: return
-        val metadata = controller.metadata
-        val title = metadata?.getString(MediaMetadata.METADATA_KEY_TITLE)
+    private fun currentNotifications(): List<StatusBarNotification> {
+        return runCatching {
+            activeNotifications.orEmpty()
+                .filter { it.packageName != packageName && !it.isOngoing }
+                .filterNot { it.notification.flags and android.app.Notification.FLAG_GROUP_SUMMARY != 0 }
+                .sortedByDescending { it.postTime }
+        }.getOrDefault(emptyList())
+    }
+
+    private fun publishBestContent() {
+        val controller = activeController
+        val state = controller?.playbackState?.state
+        val metadata = controller?.metadata
+        val playing = state == PlaybackState.STATE_PLAYING ||
+            state == PlaybackState.STATE_BUFFERING ||
+            state == PlaybackState.STATE_CONNECTING
+        val mediaTitle = metadata?.getString(MediaMetadata.METADATA_KEY_TITLE)
             ?.takeIf { it.isNotBlank() }
-            ?: controller.packageName.substringAfterLast('.')
-        val artist = metadata?.getString(MediaMetadata.METADATA_KEY_ARTIST)
+        val mediaArtist = metadata?.getString(MediaMetadata.METADATA_KEY_ARTIST)
             ?: metadata?.getString(MediaMetadata.METADATA_KEY_ALBUM)
             ?: ""
-        val playing = controller.playbackState?.state == PlaybackState.STATE_PLAYING
-        sendIslandUpdate(
-            title = title,
-            detail = listOf(artist, if (playing) "Playing" else "Paused").filter { it.isNotBlank() }.joinToString(" · "),
-            media = true,
-            playing = playing
-        )
+
+        val notifications = currentNotifications()
+        latestNotificationCount = notifications.size
+
+        if (playing && mediaTitle != null) {
+            latestNotificationIntent = null
+            publish(
+                title = mediaTitle,
+                detail = listOf(mediaArtist, "Now playing").filter(String::isNotBlank).joinToString(" · "),
+                media = true,
+                playing = true
+            )
+            return
+        }
+
+        val latest = notifications.firstOrNull()
+        if (latest != null) {
+            val extras = latest.notification.extras
+            latestNotificationIntent = latest.notification.contentIntent
+            val title = extras.getCharSequence(android.app.Notification.EXTRA_TITLE)
+                ?.toString()?.takeIf(String::isNotBlank)
+                ?: latest.packageName.substringAfterLast('.')
+            val detail = (
+                extras.getCharSequence(android.app.Notification.EXTRA_BIG_TEXT)
+                    ?: extras.getCharSequence(android.app.Notification.EXTRA_TEXT)
+                    ?: extras.getCharSequence(android.app.Notification.EXTRA_SUB_TEXT)
+                )?.toString().orEmpty()
+
+            publish(title, detail, media = false, playing = false)
+            return
+        }
+
+        if (metadata != null && mediaTitle != null) {
+            val detail = listOf(mediaArtist, "Paused").filter(String::isNotBlank).joinToString(" · ")
+            latestNotificationIntent = null
+            publish(mediaTitle, detail, media = true, playing = false)
+        } else {
+            latestNotificationIntent = null
+            publish("LithioFactor", "Your live activities appear here", media = false, playing = false)
+        }
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         if (sbn.packageName == packageName) return
-        refreshActiveSessions()
-
-        val extras = sbn.notification.extras
-        val title = extras.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString()
-            ?.takeIf { it.isNotBlank() }
-            ?: sbn.packageName.substringAfterLast('.')
-        val detail = (
-            extras.getCharSequence(android.app.Notification.EXTRA_BIG_TEXT)
-                ?: extras.getCharSequence(android.app.Notification.EXTRA_TEXT)
-                ?: extras.getCharSequence(android.app.Notification.EXTRA_SUB_TEXT)
-            )?.toString().orEmpty()
-
-        sendIslandUpdate(title, detail, media = false, playing = false)
+        publishBestContent()
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
         if (sbn.packageName == packageName) return
-        if (activeController != null) publishMedia()
-        else sendIslandUpdate("LithioFactor", "Live activities ready", media = false, playing = false)
+        publishBestContent()
     }
 
-    private fun sendIslandUpdate(title: String, detail: String, media: Boolean, playing: Boolean) {
+    private fun publish(title: String, detail: String, media: Boolean, playing: Boolean) {
         latestTitle = title.take(70)
         latestDetail = detail.take(110)
         latestIsMedia = media
@@ -169,13 +205,14 @@ class IslandNotificationListener : NotificationListenerService() {
                 .putExtra("detail", latestDetail)
                 .putExtra("media", media)
                 .putExtra("playing", playing)
+                .putExtra("count", latestNotificationCount)
         )
     }
 
     override fun onDestroy() {
         runCatching { unregisterReceiver(mediaControlReceiver) }
         runCatching { sessionManager?.removeOnActiveSessionsChangedListener(sessionsChanged) }
-        activeController?.unregisterCallback(controllerCallback)
+        runCatching { activeController?.unregisterCallback(controllerCallback) }
         super.onDestroy()
     }
 }
