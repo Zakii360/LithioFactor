@@ -415,6 +415,7 @@ fun LithioFactorLauncher(
             onUpdates = { sheet = "updates" },
             onNotificationSettings = { activity.startSystemSettings(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) },
             onHomeSettings = { activity.startSystemSettings(Intent(Settings.ACTION_HOME_SETTINGS)) },
+            onBatterySettings = { activity.startSystemSettings(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) },
             onAppInfo = { activity.startSystemSettings(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName))) },
             onDismiss = { sheet = null }
         )
@@ -919,6 +920,7 @@ private fun SettingsSheet(
     onUpdates: () -> Unit,
     onNotificationSettings: () -> Unit,
     onHomeSettings: () -> Unit,
+    onBatterySettings: () -> Unit,
     onAppInfo: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -990,6 +992,7 @@ private fun SettingsSheet(
             SettingsAction("Setup checklist", "Review default Home and optional permissions", Icons.Default.CheckCircle, onSetup)
             SettingsAction("Notification access", "Manage notification listener access", Icons.Default.Notifications, onNotificationSettings)
             SettingsAction("Default launcher", "Open Android Home app settings", Icons.Default.Home, onHomeSettings)
+            SettingsAction("Battery optimization", "Review background restrictions that can stop the live island", Icons.Default.BatteryChargingFull, onBatterySettings)
             SettingsAction("Check for updates", "Find the latest signed APK", Icons.Default.SystemUpdate, onUpdates)
             SettingsAction("App info", "Android permissions, storage and system details", Icons.Default.Info, onAppInfo)
             Text("LithioFactor runs locally. Notification and media metadata stay on this device.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)

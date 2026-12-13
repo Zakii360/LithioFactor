@@ -50,7 +50,9 @@ class MainActivity : ComponentActivity() {
 
     private val notificationPermission = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
-    ) { }
+    ) {
+        continueIslandSetup()
+    }
 
     private val cameraPermission = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -182,12 +184,21 @@ class MainActivity : ComponentActivity() {
         gestureNavigationEnabled =
             Settings.Secure.getInt(contentResolver, "navigation_mode", 0) == 2
         refreshVersion++
-        val islandEnabled = getSharedPreferences("island", MODE_PRIVATE).getBoolean("enabled", false)
+        val islandPrefs = getSharedPreferences("island", MODE_PRIVATE)
+        val islandEnabled = islandPrefs.getBoolean("enabled", false)
         if (islandEnabled && Settings.canDrawOverlays(this)) {
             runCatching {
                 ContextCompat.startForegroundService(this, Intent(this, IslandOverlayService::class.java))
             }.onFailure {
                 Toast.makeText(this, "The live island could not be started: " + it.message, Toast.LENGTH_LONG).show()
+            }
+
+            if (islandPrefs.getBoolean("ask_listener_after_overlay", false)) {
+                islandPrefs.edit().putBoolean("ask_listener_after_overlay", false).apply()
+                if (!hasNotificationAccess()) {
+                    Toast.makeText(this, "Enable notification access so the island can show live notifications and media.", Toast.LENGTH_LONG).show()
+                    startSystemSettings(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                }
             }
         }
     }
@@ -247,17 +258,32 @@ class MainActivity : ComponentActivity() {
             ContextCompat.checkSelfPermission(this, android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
             notificationPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+            return
         }
+        continueIslandSetup()
+    }
+
+    private fun continueIslandSetup() {
+        val preferences = getSharedPreferences("island", MODE_PRIVATE)
         if (!Settings.canDrawOverlays(this)) {
+            preferences.edit()
+                .putBoolean("ask_listener_after_overlay", !hasNotificationAccess())
+                .apply()
             startSystemSettings(
                 Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))
             )
             return
         }
+
         runCatching {
             ContextCompat.startForegroundService(this, Intent(this, IslandOverlayService::class.java))
         }.onFailure {
             Toast.makeText(this, "Unable to start the live island: " + it.message, Toast.LENGTH_LONG).show()
+        }
+
+        if (!hasNotificationAccess()) {
+            Toast.makeText(this, "Enable notification access to show notifications and media controls in the island.", Toast.LENGTH_LONG).show()
+            startSystemSettings(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
         }
     }
 

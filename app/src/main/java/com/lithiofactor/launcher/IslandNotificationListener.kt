@@ -91,6 +91,8 @@ class IslandNotificationListener : NotificationListenerService() {
         setActiveController(null)
         sessionManager = null
         latestNotificationIntent = null
+        latestNotificationCount = 0
+        publish("LithioFactor", "Notification access is off", media = false, playing = false)
         super.onListenerDisconnected()
     }
 
@@ -123,7 +125,7 @@ class IslandNotificationListener : NotificationListenerService() {
     private fun currentNotifications(): List<StatusBarNotification> {
         return runCatching {
             activeNotifications.orEmpty()
-                .filter { it.packageName != packageName && !it.isOngoing }
+                .filter { it.packageName != packageName }
                 .filterNot { it.notification.flags and android.app.Notification.FLAG_GROUP_SUMMARY != 0 }
                 .sortedByDescending { it.postTime }
         }.getOrDefault(emptyList())
@@ -167,7 +169,11 @@ class IslandNotificationListener : NotificationListenerService() {
                 extras.getCharSequence(android.app.Notification.EXTRA_BIG_TEXT)
                     ?: extras.getCharSequence(android.app.Notification.EXTRA_TEXT)
                     ?: extras.getCharSequence(android.app.Notification.EXTRA_SUB_TEXT)
-                )?.toString().orEmpty()
+                )?.toString().orEmpty().ifBlank {
+                    latest.notification.category
+                        ?.replaceFirstChar { it.uppercase() }
+                        .orEmpty()
+                }
 
             publish(title, detail, media = false, playing = false)
             return

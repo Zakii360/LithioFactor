@@ -6,11 +6,10 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Environment
 import android.provider.Settings
-import okhttp3.OkHttpClient
-import okhttp3.Request
 import org.json.JSONObject
 import java.io.IOException
-import java.util.concurrent.TimeUnit
+import java.net.HttpURLConnection
+import java.net.URL
 
 data class Release(
     val tag: String,
@@ -20,32 +19,28 @@ data class Release(
 
 object GithubUpdater {
     private const val API = "https://api.github.com/repos/Zakii360/LithioFactor/releases/latest"
-
-    private val client by lazy {
-        OkHttpClient.Builder()
-            .connectTimeout(12, TimeUnit.SECONDS)
-            .readTimeout(18, TimeUnit.SECONDS)
-            .callTimeout(25, TimeUnit.SECONDS)
-            .build()
-    }
+    private const val RELEASES = "https://github.com/Zakii360/LithioFactor/releases"
 
     fun latest(): Release? {
-        val request = Request.Builder()
-            .url(API)
-            .header("Accept", "application/vnd.github+json")
-            .header("X-GitHub-Api-Version", "2022-11-28")
-            .header("User-Agent", "LithioFactor-Android")
-            .build()
+        val connection = (URL(API).openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 12_000
+            readTimeout = 18_000
+            setRequestProperty("Accept", "application/vnd.github+json")
+            setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
+            setRequestProperty("User-Agent", "LithioFactor-Android")
+        }
 
-        return client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) {
-                val message = response.body?.string().orEmpty()
-                    .take(240)
-                    .ifBlank { response.message }
-                throw IOException("GitHub release lookup failed (" + response.code + "): " + message)
+        try {
+            val code = connection.responseCode
+            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+            val body = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+
+            if (code !in 200..299) {
+                throw IOException("GitHub release lookup failed ($code): " + body.take(240))
             }
 
-            val json = JSONObject(response.body?.string().orEmpty())
+            val json = JSONObject(body)
             val assets = json.optJSONArray("assets") ?: return null
             val apk = (0 until assets.length())
                 .map { assets.getJSONObject(it) }
@@ -61,14 +56,13 @@ object GithubUpdater {
                 }
                 ?: return null
 
-            Release(
+            return Release(
                 tag = json.optString("tag_name", "Latest"),
-                page = json.optString(
-                    "html_url",
-                    "https://github.com/Zakii360/LithioFactor/releases"
-                ),
+                page = json.optString("html_url", RELEASES),
                 apk = apk
             )
+        } finally {
+            connection.disconnect()
         }
     }
 
@@ -119,7 +113,7 @@ object GithubUpdater {
                     val status = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
                     val reason = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON))
                     if (status == DownloadManager.STATUS_FAILED) {
-                        return "The APK download failed (reason " + reason + "). Download it again."
+                        return "The APK download failed (reason $reason). Download it again."
                     }
                     if (status == DownloadManager.STATUS_PAUSED) {
                         return "The APK download is paused. Check your connection and try again."
@@ -130,8 +124,8 @@ object GithubUpdater {
         }
 
         return runCatching {
-            val install = Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(downloadedUri, "application/vnd.android.package-archive")
+            val install = Intent(Intent.ACTION_INSTALL_PACKAGE).apply {
+                data = downloadedUri
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
             context.startActivity(install)

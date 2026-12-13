@@ -23,7 +23,7 @@ LithioFactor is a locally running Android launcher built with Kotlin and Jetpack
 - Android 12 or newer (minSdk 31).
 - Android SDK Platform 36 and Build Tools 36.0.0.
 - JDK 17.
-- Android Gradle Plugin 8.13.2, Gradle 8.13 and Kotlin 2.4.21.
+- Android Gradle Plugin 8.13.2, Gradle 8.14.4 and Kotlin 2.4.21.
 
 ## Build
 
@@ -41,13 +41,32 @@ Set LithioFactor as the default Home app. The overlay and notification listener 
 
 The Home Indicator is displayed when gesture navigation is enabled on the device. LithioFactor does not silently change Android's system navigation mode.
 
+When enabling the Dynamic Island, LithioFactor walks through Android 13+ notification permission, overlay permission and notification-listener access in a safe order. If the overlay is allowed but notification access is not, it opens the listener settings once and keeps a manual shortcut in Settings.
+
 ## Platform boundaries
 
 Android intentionally protects a number of system settings. The Control Center opens Android's own connectivity, Bluetooth, airplane mode, location, sound, display, Do Not Disturb and battery panels where direct changes are restricted. Brightness changes require the system's Modify system settings grant.
 
-The floating island is a user-enabled special-use foreground service and needs overlay permission. It can show notification title/text metadata and active media-session metadata. Android does not expose every third-party app's private live-activity UI, so the pill cannot reproduce each app's proprietary live activity layout. Notification content and media metadata remain in memory on the device and are not uploaded.
+The floating island is a user-enabled special-use foreground service and needs overlay permission. It can show notification title/text metadata, including ongoing notifications, and active media-session metadata. Media playback controls are sent to the active Android media session. Android does not expose every third-party app's private live-activity UI, so the pill cannot reproduce each app's proprietary live activity layout. Notification content and media metadata remain in memory on the device and are not uploaded.
+
+Some Android manufacturers add app-specific background restrictions on top of Android's battery optimization. Use **Settings → Battery optimization** in LithioFactor to review the system list, and allow background activity or automatic start in the manufacturer's own settings where available. Menu names and policies vary by device. The launcher does not attempt to bypass those restrictions.
+
+For Android 15 and newer, a background app with overlay permission cannot rely on that permission alone to start a foreground service: the overlay must already be visible. LithioFactor starts the user-enabled service from its visible activity flow instead of trying to launch it from a background receiver.
 
 The launcher requests broad app visibility because discovering installed launchable applications is central to its role. Distribution through Google Play may require a prominent disclosure and approval under the installed-app visibility policy. The live island's special-use foreground service and unknown-app installer handoff are also subject to store policy review.
+
+## Device verification
+
+CI verifies that the project assembles and its unit-test task completes. A physical-device pass is still necessary for OEM-specific overlay placement, battery management, notification-listener re-binding, third-party media sessions, widget-provider configuration and Android's package-installer UI.
+
+Suggested device checks:
+
+1. Set LithioFactor as the default launcher, restart the device and confirm Home returns to the launcher.
+2. Enable the Dynamic Island, grant overlay and notification access, then send a normal notification and an ongoing notification from another app.
+3. Start music in two different media apps, switch playback between them, pause, resume and use previous/next from the expanded pill.
+4. Add widgets with and without configuration activities, remove one, rotate the device and reopen the launcher.
+5. Enable battery restrictions, then remove them using Android or the manufacturer's settings. Verify the island remains available after screen-off and app switching.
+6. Download a release APK, allow installs for LithioFactor and confirm Android presents the package installer. An upgrade must use the same release signing certificate.
 
 ## Releases
 
