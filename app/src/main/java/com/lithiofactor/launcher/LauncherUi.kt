@@ -783,6 +783,7 @@ private fun AppLibraryPage(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun LibraryAppCard(
     app: LauncherApp,
