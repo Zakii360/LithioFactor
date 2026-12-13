@@ -203,6 +203,12 @@ class MainActivity : ComponentActivity() {
         saveWidgetIds()
     }
 
+    fun removeWidget(id: Int) {
+        widgetHost.deleteAppWidgetId(id)
+        widgetIds.remove(id)
+        saveWidgetIds()
+    }
+
     private fun addWidget() {
         pendingWidgetId = widgetHost.allocateAppWidgetId()
         val pick = Intent(AppWidgetManager.ACTION_APPWIDGET_PICK).apply {
@@ -394,7 +400,11 @@ private fun LithioFactorLauncher(
         )
     }
     var setup by remember {
-        mutableStateOf(!context.getSharedPreferences("setup", 0).getBoolean("done", false))
+        val setupPrefs = context.getSharedPreferences("setup", 0)
+        mutableStateOf(
+            !setupPrefs.getBoolean("done", false) &&
+                !setupPrefs.getBoolean("dismissed", false)
+        )
     }
 
     fun refreshApps() {
@@ -497,14 +507,34 @@ private fun LithioFactorLauncher(
                                     AppWidgetManager.getInstance(context).getAppWidgetInfo(widgetId)
                                 }
                                 if (info != null) {
-                                    AndroidView(
-                                        factory = {
-                                            widgetHost.createView(context, widgetId, info).apply {
-                                                setAppWidget(widgetId, info)
-                                            }
-                                        },
-                                        modifier = Modifier.width(270.dp).fillMaxHeight()
-                                    )
+                                    Box(
+                                        Modifier.width(270.dp).fillMaxHeight()
+                                            .clip(RoundedCornerShape(18.dp))
+                                    ) {
+                                        AndroidView(
+                                            factory = {
+                                                widgetHost.createView(context, widgetId, info).apply {
+                                                    setAppWidget(widgetId, info)
+                                                }
+                                            },
+                                            modifier = Modifier.fillMaxSize()
+                                        )
+                                        IconButton(
+                                            onClick = { activity.removeWidget(widgetId) },
+                                            modifier = Modifier.align(Alignment.TopEnd)
+                                                .padding(5.dp)
+                                                .size(30.dp)
+                                                .clip(CircleShape)
+                                                .background(Color.Black.copy(.55f))
+                                        ) {
+                                            Icon(
+                                                Icons.Default.Close,
+                                                contentDescription = "Remove widget",
+                                                tint = Color.White,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -631,7 +661,10 @@ private fun LithioFactorLauncher(
 
         if (setup) {
             AlertDialog(
-                onDismissRequest = { setup = false },
+                onDismissRequest = {
+                    context.getSharedPreferences("setup", 0).edit().putBoolean("dismissed", true).apply()
+                    setup = false
+                },
                 title = { Text("Set up LithioFactor") },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -657,11 +690,19 @@ private fun LithioFactorLauncher(
                 },
                 confirmButton = {
                     TextButton(onClick = {
-                        context.getSharedPreferences("setup", 0).edit().putBoolean("done", true).apply()
+                        context.getSharedPreferences("setup", 0).edit()
+                            .putBoolean("done", true)
+                            .putBoolean("dismissed", true)
+                            .apply()
                         setup = false
                     }) { Text("Finish") }
                 },
-                dismissButton = { TextButton(onClick = { setup = false }) { Text("Later") } }
+                dismissButton = {
+                    TextButton(onClick = {
+                        context.getSharedPreferences("setup", 0).edit().putBoolean("dismissed", true).apply()
+                        setup = false
+                    }) { Text("Later") }
+                }
             )
         }
 
@@ -694,6 +735,10 @@ private fun LithioFactorLauncher(
                         Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
+                        SettingRow("Setup checklist", "Reopen first-run setup and permission guidance", Icons.Default.Checklist) {
+                            showSettings = false
+                            setup = true
+                        }
                         SettingRow("Add home-screen widget", "Choose from widgets installed on this device", Icons.Default.Widgets) { onAddWidget() }
                         SettingRow("Import icon pack", "Select an icon pack appfilter.xml file", Icons.Default.Palette) {
                             showSettings = false

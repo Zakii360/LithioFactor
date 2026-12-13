@@ -65,6 +65,11 @@ class IslandNotificationListener : NotificationListenerService() {
                 Handler(Looper.getMainLooper())
             )
             refreshActiveSessions()
+            runCatching {
+                activeNotifications.orEmpty().forEach { notification ->
+                    if (notification.packageName != packageName) onNotificationPosted(notification)
+                }
+            }
         }
     }
 
