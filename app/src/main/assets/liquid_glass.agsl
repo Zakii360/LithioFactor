@@ -1,0 +1,10 @@
+uniform shader content;
+uniform float2 resolution;
+uniform float time;
+half4 main(float2 p) {
+    float2 uv=p/resolution; float2 c=uv-0.5;
+    float edge=smoothstep(0.48,0.12,length(c));
+    half4 base=content.eval(p+c*resolution*0.012*edge);
+    float rim=smoothstep(0.49,0.43,length(c))-smoothstep(0.43,0.37,length(c));
+    return half4(base.rgb+half3(0.10*edge+0.12*rim),base.a);
+}

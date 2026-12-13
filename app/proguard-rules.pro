@@ -1,0 +1,2 @@
+-keep class * extends android.service.notification.NotificationListenerService { *; }
+-keep class * extends android.accessibilityservice.AccessibilityService { *; }
