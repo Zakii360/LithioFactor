@@ -1,34 +1,33 @@
 # LithioFactor
 
-LithioFactor is an independent Android home-screen launcher built with Kotlin and Jetpack Compose. It is an early, installable foundation, not yet a feature-complete launcher.
+LithioFactor is an independent Android home-screen launcher built with Kotlin and Jetpack Compose. It aims for an iOS-inspired home-screen experience while using Android APIs and system settings.
 
-## Project targets
+## Requirements
 
-- Android 12 and newer (`minSdk 31`)
-- Android 15 SDK (`compileSdk 35`, `targetSdk 35`)
-- Kotlin 2.0.21, Jetpack Compose, Android Gradle Plugin 8.7.3
-- No root access required
+- Android 12 or newer (minSdk 31)
+- Android SDK 35 (compileSdk 35, targetSdk 35)
+- JDK 17
+- No root access
 
-## Implemented foundation
+## Current implementation
 
-- Horizontal home paging with the App Library as the final page
-- Installed-app discovery, real Android app icons, launching, search and basic category grouping
-- Home dock and page indicator
-- Android Home role request
-- Gesture-navigation state detection and a first-run setup checklist
-- Settings entry points for notification and accessibility access
-- Notification-listener and metadata-only accessibility-service scaffolding
-- GitHub latest-release APK lookup foundation
-- GitHub Actions workflows for debug CI and signed APK releases
-- Windows PowerShell helper for creating the Android signing key
+- Horizontal home pages with a final, searchable App Library
+- Installed-app discovery, launch intents and app icons
+- Automatic App Library grouping by broad app category
+- Persistent home visibility, app ordering and a four-item dock
+- Long-press app menus to add/remove Home and Dock entries or move an app earlier
+- Native Android AppWidgetHost picker and persisted widget IDs
+- Import of installed icon-pack `appfilter.xml` mappings
+- A Control Center with brightness control (after the Android write-settings grant), flashlight, and native Android panels for connectivity, Bluetooth, airplane mode, location, sound, Do Not Disturb, display and battery saver
+- Optional floating Dynamic Island overlay using Android's overlay permission
+- Notification-listener bridge for notification title and text metadata
+- GitHub Releases lookup and APK download/install handoff
+- First-run setup guidance, including Android 13+ restricted-settings instructions
+- CI debug builds and signed GitHub releases
 
-## Not implemented yet
+## Build
 
-This repository does not claim to contain the entire original concept. The live island overlay and notification/media aggregation are not implemented. The accessibility service does not inspect window text or node trees. A full Control Center, AppWidgetHost placement and persistence, icon-pack XML import, drag-and-drop home-layout persistence, and a user-facing update/install flow remain unfinished. The release lookup class is not connected to an in-app update screen. The source has not yet completed a successful GitHub Actions build or been tested on a physical device.
-
-## Build locally
-
-Install JDK 17, Android SDK Platform 35, and Gradle 8.9. From the project root:
+Install JDK 17, Android SDK Platform 35 and Gradle 8.9. From the project root:
 
 ```powershell
 gradle :app:assembleDebug
@@ -36,43 +35,33 @@ gradle :app:assembleDebug
 
 The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
 
-## Signed GitHub releases
+## Signed releases
 
-The release workflow runs when a version tag such as `v1.0.0` is pushed.
-
-The repository Actions secrets must be named exactly:
+The release workflow runs when a version tag such as `v0.1.0` is pushed. Add these repository Actions secrets:
 
 - `ANDROID_KEYSTORE_BASE64`
 - `ANDROID_KEYSTORE_PASSWORD`
 - `ANDROID_KEY_ALIAS`
 - `ANDROID_KEY_PASSWORD`
 
-The workflow decodes the keystore into the temporary GitHub Actions runner, builds a signed release APK, and attaches it to the GitHub Release. The APK is produced at `app/build/outputs/apk/release/app-release.apk`.
+The workflow decodes the keystore to the temporary GitHub Actions runner, builds the signed release APK, and attaches it to the GitHub Release. The exact same keystore must be used for every future update. Keep it and its passwords securely backed up and never commit them.
 
-Keep the original keystore and passwords backed up securely. Every update must use the same signing key or Android will reject it as an update. Never commit the keystore or passwords. Do not generate a replacement signing key for an existing installation.
+## Android permissions and limitations
 
-The latest-release lookup is configured for `Zakii360/LithioFactor`. GitHub Releases must contain an APK asset for the current parser to find one. The lookup is not connected to an in-app update screen yet.
+The launcher does not silently change protected system settings. Connectivity, Bluetooth, airplane mode, location, sound, Do Not Disturb and battery saver tiles open Android's own Settings panels. Brightness writes require the user to grant Modify system settings. The flashlight asks for camera permission only when used.
 
-## Android setup notes
+The floating island requires the user to grant Display over other apps and enable Notification access. Android's special-use foreground-service declaration is described in the service manifest because the overlay needs to remain visible while another app is in the foreground. Android/Google Play may assess this declared use case under foreground-service policy. <https://developer.android.com/develop/background-work/services/fgs/service-types>
 
-Select LithioFactor under Android's Default apps → Home app. Third-party launchers cannot switch the device's navigation mode themselves. Gesture navigation is read from Android Settings; the launcher can only guide users to the relevant settings. The home indicator shown by this app is drawn inside its own window.
+Notification text is forwarded locally to the overlay and is not sent to a server or written to persistent storage. Android does not provide a universal API to render every third-party app's private live activity UI. Current notification cards display notification metadata, not a pixel-perfect replica of third-party app activities.
 
-On Android 13 and newer, Android may block notification-listener or accessibility access for an app installed from an APK. In that case, open App info → ⋮ → Allow restricted settings, then enable the relevant service in Android Settings. Wording differs across device manufacturers.
+The AppWidgetHost uses widgets installed on the device. Individual widgets may have their own configuration flow or provider-specific limitations. Icon packs must be installed and the user must select that pack's `appfilter.xml`; enter the corresponding package name when prompted.
 
-## Design and third-party assets
+The update screen checks the public GitHub Releases endpoint, downloads an APK, then hands installation to Android's package installer. The user must allow LithioFactor to install unknown apps. The project must publish a signed APK asset for the updater to find it.
 
-The interface uses Android platform APIs and broad platform conventions. No Apple logos, Apple-owned UI resources, or Apple font files are bundled. Android system fonts and emoji are used.
+## Visual identity
+
+The app icon is intentionally left as a placeholder until the LithioFactor logo is provided. No Apple logo, Apple-owned font file or Apple artwork is bundled. Typography and emoji use Android platform resources.
 
 ## License
 
 Apache-2.0. See `LICENSE`.
-
-## Reference material
-
-- [Android Jetpack Compose](https://developer.android.com/compose)
-- [Android 15 behavior changes](https://developer.android.com/about/versions/15/behavior-changes-15)
-- [Vitreo Launcher](https://github.com/sPROFFEs/vitreo-launcher)
-- [Launcher iOS for Android](https://github.com/adnan120hz/launcher-ios-for-android)
-- [Dynamic Island for Android](https://github.com/ajitpal/dynamic-island-android)
-- [Folio Launcher](https://github.com/McCal-Codes/folio)
-- [Don't Kill My App](https://dontkillmyapp.com/)
