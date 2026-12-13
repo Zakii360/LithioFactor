@@ -179,13 +179,13 @@ class MainActivity : ComponentActivity() {
     }
 
     fun enableIsland() {
+        getSharedPreferences("island", MODE_PRIVATE).edit().putBoolean("enabled", true).apply()
         if (!Settings.canDrawOverlays(this)) {
             startActivity(
                 Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))
             )
             return
         }
-        getSharedPreferences("island", MODE_PRIVATE).edit().putBoolean("enabled", true).apply()
         ContextCompat.startForegroundService(this, Intent(this, IslandOverlayService::class.java))
     }
 
@@ -566,7 +566,9 @@ private fun LithioFactorLauncher(
                 }
             }
             Spacer(Modifier.height(12.dp))
-            Box(Modifier.width(108.dp).height(5.dp).clip(CircleShape).background(Color.White.copy(.9f)))
+            if (gestureNavigation) {
+                Box(Modifier.width(108.dp).height(5.dp).clip(CircleShape).background(Color.White.copy(.9f)))
+            }
         }
 
         if (setup) {
@@ -814,6 +816,7 @@ private fun AppTile(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun SettingRow(
     title: String,
@@ -899,6 +902,7 @@ private fun ControlCenterDialog(
     )
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ControlTile(
     title: String,
