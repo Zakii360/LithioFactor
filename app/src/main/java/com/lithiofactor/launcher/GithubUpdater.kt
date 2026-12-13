@@ -31,7 +31,7 @@ object GithubUpdater {
             .header("X-GitHub-Api-Version", "2022-11-28")
             .build()
 
-        client.newCall(request).execute().use { response ->
+        return client.newCall(request).execute().use { response ->
             if (!response.isSuccessful) return null
             val json = JSONObject(response.body?.string().orEmpty())
             val assets = json.optJSONArray("assets") ?: return null
