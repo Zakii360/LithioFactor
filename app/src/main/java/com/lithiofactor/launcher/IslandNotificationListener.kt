@@ -11,7 +11,6 @@ import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.os.Handler
 import android.os.Looper
-import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import androidx.core.content.ContextCompat
@@ -119,7 +118,6 @@ class IslandNotificationListener : NotificationListenerService() {
 
     private fun publishMedia() {
         val controller = activeController ?: return
-        if (!Settings.canDrawOverlays(this)) return
         val metadata = controller.metadata
         val title = metadata?.getString(MediaMetadata.METADATA_KEY_TITLE)
             ?.takeIf { it.isNotBlank() }
@@ -137,7 +135,7 @@ class IslandNotificationListener : NotificationListenerService() {
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
-        if (sbn.packageName == packageName || !Settings.canDrawOverlays(this)) return
+        if (sbn.packageName == packageName) return
         refreshActiveSessions()
 
         val extras = sbn.notification.extras
