@@ -20,11 +20,11 @@ LithioFactor is an independent Android home-screen launcher built with Kotlin an
 - Notification-listener and metadata-only accessibility-service scaffolding
 - GitHub latest-release APK lookup foundation
 - GitHub Actions workflows for debug CI and signed APK releases
-- Windows PowerShell helpers for signing-key creation and repository publishing
+- Windows PowerShell helper for creating the Android signing key
 
 ## Not implemented yet
 
-This repository does not claim to contain the entire original concept. The live island overlay and notification/media aggregation are not implemented. The accessibility service does not inspect window text or node trees. A full Control Center, AppWidgetHost placement and persistence, icon-pack XML import, drag-and-drop home-layout persistence, and a user-facing update/install flow remain unfinished. The AGSL shader is a source asset only and is not wired to a rendering surface. The source has not been built or tested on a physical device in this environment.
+This repository does not claim to contain the entire original concept. The live island overlay and notification/media aggregation are not implemented. The accessibility service does not inspect window text or node trees. A full Control Center, AppWidgetHost placement and persistence, icon-pack XML import, drag-and-drop home-layout persistence, and a user-facing update/install flow remain unfinished. The release lookup class is not connected to an in-app update screen. The source has not yet completed a successful GitHub Actions build or been tested on a physical device.
 
 ## Build locally
 
@@ -36,27 +36,20 @@ gradle :app:assembleDebug
 
 The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
 
-## Publish this project to GitHub
-
-The included script creates the repository under your GitHub account and pushes the current project. On Windows, install Git for Windows and [GitHub CLI](https://cli.github.com/), then authenticate once with `gh auth login`. From the project root, run:
-
-```powershell
-.\scripts\Publish-To-GitHub.ps1
-```
-
-It creates `Zakii360/LithioFactor` as a public repository by default. Use `-Visibility private` to create a private repository instead. The script refuses to replace an unrelated `origin`, never force-pushes, and does not overwrite an existing remote repository. If that repository already exists, the push must be a normal fast-forward.
-
 ## Signed GitHub releases
 
-1. Run `scripts/New-AndroidSigningKey.ps1` on Windows with JDK 17 installed.
-2. Add the four printed values as repository Actions secrets:
-   - `ANDROID_KEYSTORE_BASE64`
-   - `ANDROID_KEYSTORE_PASSWORD`
-   - `ANDROID_KEY_ALIAS`
-   - `ANDROID_KEY_PASSWORD`
-3. Push a tag such as `v1.0.0`. The release workflow builds and attaches the signed APK.
+The release workflow is triggered by pushing a version tag such as `v1.0.0`, or by manually running **Build and publish release** from the Actions tab.
 
-Keep the keystore and passwords backed up securely. Every upgrade must use the same signing key or Android will reject the update. Never commit the keystore or passwords.
+The repository Actions secrets must be named exactly:
+
+- `ANDROID_KEYSTORE_BASE64`
+- `ANDROID_KEYSTORE_PASSWORD`
+- `ANDROID_KEY_ALIAS`
+- `ANDROID_KEY_PASSWORD`
+
+The workflow decodes the keystore into the temporary GitHub Actions runner, builds a signed release APK, and attaches it to the GitHub Release. The APK is produced at `app/build/outputs/apk/release/app-release.apk`.
+
+Keep the original keystore and passwords backed up securely. Every update must use the same signing key or Android will reject it as an update. Never commit the keystore or passwords. Do not generate a replacement signing key for an existing installation.
 
 The latest-release lookup is configured for `Zakii360/LithioFactor`. GitHub Releases must contain an APK asset for the current parser to find one. The lookup is not connected to an in-app update screen yet.
 
