@@ -32,7 +32,10 @@ class IslandOverlayService : Service() {
     private var pill: LinearLayout? = null
     private var titleView: TextView? = null
     private var detailView: TextView? = null
+    private var mediaControls: LinearLayout? = null
     private var expanded = false
+    private var isMedia = false
+    private var isPlaying = false
     private var latestTitle = "LithioFactor"
     private var latestDetail = "Live activities ready"
 
@@ -41,6 +44,8 @@ class IslandOverlayService : Service() {
             if (intent?.action != ACTION_UPDATE) return
             latestTitle = intent.getStringExtra("title")?.take(70)?.ifBlank { "LithioFactor" } ?: "LithioFactor"
             latestDetail = intent.getStringExtra("detail")?.take(110).orEmpty()
+            isMedia = intent.getBooleanExtra("media", false)
+            isPlaying = intent.getBooleanExtra("playing", false)
             updatePill()
         }
     }
@@ -64,6 +69,8 @@ class IslandOverlayService : Service() {
         if (intent?.action == ACTION_UPDATE) {
             latestTitle = intent.getStringExtra("title")?.take(70) ?: latestTitle
             latestDetail = intent.getStringExtra("detail")?.take(110).orEmpty()
+            isMedia = intent.getBooleanExtra("media", false)
+            isPlaying = intent.getBooleanExtra("playing", false)
             updatePill()
         }
         if (!android.provider.Settings.canDrawOverlays(this)) {
@@ -110,12 +117,12 @@ class IslandOverlayService : Service() {
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding((18 * density).toInt(), (9 * density).toInt(), (18 * density).toInt(), (9 * density).toInt())
+            setPadding(dp(18), dp(9), dp(18), dp(9))
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = 48 * density
                 setColor(android.graphics.Color.BLACK)
-                setStroke((1 * density).toInt(), 0x55FFFFFF)
+                setStroke(dp(1), 0x55FFFFFF)
             }
             elevation = 12 * density
             isClickable = true
@@ -124,6 +131,7 @@ class IslandOverlayService : Service() {
                 updatePill()
             }
         }
+
         val title = TextView(this).apply {
             setTextColor(android.graphics.Color.WHITE)
             textSize = 12f
@@ -138,16 +146,27 @@ class IslandOverlayService : Service() {
             gravity = Gravity.CENTER
             visibility = View.GONE
         }
+        val controls = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            visibility = View.GONE
+        }
+        controls.addView(mediaButton("Previous", "‹"), LinearLayout.LayoutParams(0, dp(34), 1f))
+        controls.addView(mediaButton("Play or pause", "Ⅱ"), LinearLayout.LayoutParams(0, dp(34), 1f))
+        controls.addView(mediaButton("Next", "›"), LinearLayout.LayoutParams(0, dp(34), 1f))
+
         container.addView(title, LinearLayout.LayoutParams(-2, -2))
         container.addView(detail, LinearLayout.LayoutParams(-2, -2))
+        container.addView(controls, LinearLayout.LayoutParams(-1, -2))
         titleView = title
         detailView = detail
+        mediaControls = controls
         pill = container
 
         val statusBarId = resources.getIdentifier("status_bar_height", "dimen", "android")
-        val statusBarHeight = if (statusBarId > 0) resources.getDimensionPixelSize(statusBarId) else (24 * density).toInt()
+        val statusBarHeight = if (statusBarId > 0) resources.getDimensionPixelSize(statusBarId) else dp(24)
         val params = WindowManager.LayoutParams(
-            dp(if (expanded) 280 else 142),
+            dp(142),
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
@@ -161,12 +180,37 @@ class IslandOverlayService : Service() {
         runCatching { windowManager.addView(container, params) }
     }
 
+    private fun mediaButton(description: String, glyph: String): TextView {
+        return TextView(this).apply {
+            text = glyph
+            contentDescription = description
+            textSize = 21f
+            gravity = Gravity.CENTER
+            setTextColor(android.graphics.Color.WHITE)
+            isClickable = true
+            isFocusable = true
+            setOnClickListener {
+                val command = when (description) {
+                    "Previous" -> "previous"
+                    "Next" -> "next"
+                    else -> if (isPlaying) "pause" else "play"
+                }
+                sendBroadcast(
+                    Intent(IslandNotificationListener.ACTION_MEDIA_CONTROL)
+                        .setPackage(packageName)
+                        .putExtra("command", command)
+                )
+            }
+        }
+    }
+
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     private fun updatePill() {
         titleView?.text = latestTitle
         detailView?.text = latestDetail
         detailView?.visibility = if (expanded && latestDetail.isNotBlank()) View.VISIBLE else View.GONE
+        mediaControls?.visibility = if (expanded && isMedia) View.VISIBLE else View.GONE
         val view = pill ?: return
         val params = view.layoutParams as? WindowManager.LayoutParams ?: return
         params.width = dp(if (expanded) 280 else 142)
