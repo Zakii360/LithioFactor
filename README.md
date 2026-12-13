@@ -38,7 +38,7 @@ The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
 
 ## Signed GitHub releases
 
-The release workflow is triggered by pushing a version tag such as `v1.0.0`, or by manually running **Build and publish release** from the Actions tab.
+The release workflow runs when a version tag such as `v1.0.0` is pushed.
 
 The repository Actions secrets must be named exactly:
 
