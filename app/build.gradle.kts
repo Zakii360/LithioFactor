@@ -8,7 +8,11 @@ val appVersionCode = providers.environmentVariable("VERSION_CODE").orElse("2").g
 
 android {
     namespace = "com.lithiofactor.launcher"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
 
     defaultConfig {
         applicationId = "com.lithiofactor.launcher"

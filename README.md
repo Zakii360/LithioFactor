@@ -21,9 +21,9 @@ LithioFactor is a locally running Android launcher built with Kotlin and Jetpack
 ## Requirements
 
 - Android 12 or newer (minSdk 31).
-- Android SDK Platform 37 and Build Tools 36.0.0.
+- Android SDK Platform 37.1 and Build Tools 36.0.0.
 - JDK 17.
-- Android Gradle Plugin 9.1.1, Gradle 9.3.1 and Kotlin 2.4.21.
+- Android Gradle Plugin 9.3.1, Gradle 9.5.0 and Kotlin 2.4.21.
 
 ## Build
 
