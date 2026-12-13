@@ -210,145 +210,28 @@ fun LithioFactorLauncher(
         HomeLayoutStore.saveOrder(context, order)
     }
 
-    val homeApps = remember(apps, order, homePackages) {
-        order.mapNotNull { pkg -> apps.firstOrNull { it.packageName == pkg } }
-            .filter { it.packageName in homePackages }
-    }
-    val slotsPerPage = gridColumns * 6
-    val homePageCount = maxOf(1, (homeApps.size + slotsPerPage - 1) / slotsPerPage)
-    val pager = rememberPagerState(pageCount = { homePageCount + 1 })
-    val appCategories = remember(apps) { listOf("All") + apps.map { it.category }.distinct().sorted() }
-
     LithioTheme(dark = darkMode, accent = accent) {
         Box(
             Modifier.fillMaxSize()
                 .background(MaterialTheme.colorScheme.background)
-                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .windowInsetsPadding(WindowInsets.displayCutout)
         ) {
             WallpaperBackground(wallpaper = wallpaper, photo = wallpaperBitmap, darkMode = darkMode)
-
-            HorizontalPager(
-                state = pager,
-                modifier = Modifier.fillMaxSize(),
-                beyondViewportPageCount = 1
-            ) { page ->
-                if (page < homePageCount) {
-                    HomePage(
-                        page = page,
-                        pageCount = homePageCount,
-                        apps = homeApps.drop(page * slotsPerPage).take(slotsPerPage),
-                        widgetHost = widgetHost,
-                        widgetIds = if (page == 0) widgetIds else emptyList(),
-                        activity = activity,
-                        gridColumns = gridColumns,
-                        iconSize = iconSize,
-                        showLabels = showLabels,
-                        onLaunch = activity::launchApp,
-                        onAddWidget = onAddWidget,
-                        onRemoveWidget = activity::removeWidget,
-                        onSettings = { sheet = "settings" },
-                        onControlCenter = { sheet = "control" },
-                        onRefresh = { activity.requestRefresh() },
-                        onToggleHome = ::toggleHome,
-                        onToggleDock = ::toggleDock,
-                        onMove = ::moveBy,
-                        homePackages = homePackages,
-                        dockPackages = dockPackages
-                    )
-                } else {
-                    AppLibraryPage(
-                        apps = apps,
-                        query = appSearch,
-                        onQueryChange = { appSearch = it },
-                        categories = appCategories,
-                        selectedCategory = selectedCategory,
-                        onCategoryChange = { selectedCategory = it },
-                        homePackages = homePackages,
-                        dockPackages = dockPackages,
-                        onLaunch = activity::launchApp,
-                        onToggleHome = ::toggleHome,
-                        onToggleDock = ::toggleDock,
-                        onAppInfo = activity::openAppInfo,
-                        onUninstall = activity::uninstallApp
-                    )
-                }
-            }
-
-            val dockApps = dockPackages.mapNotNull { packageName ->
-                apps.firstOrNull { it.packageName == packageName }
-            }
-            Column(
-                Modifier.align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .padding(horizontal = 22.dp)
-                    .padding(bottom = if (activity.gestureNavigationEnabled) 10.dp else 5.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(7.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(bottom = 13.dp)
-                ) {
-                    repeat(homePageCount + 1) { index ->
-                        val selected = pager.currentPage == index
-                        val width by androidx.compose.animation.core.animateDpAsState(if (selected) 19.dp else 6.dp, label = "pageIndicator")
-                        Box(
-                            Modifier.width(width).height(6.dp)
-                                .clip(CircleShape)
-                                .background(if (selected) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onBackground.copy(.35f))
-                        )
-                    }
-                }
-
-                Row(
-                    Modifier.fillMaxWidth()
-                        .clip(RoundedCornerShape(31.dp))
-                        .background(if (darkMode) Color(0xA52A3040) else Color(0xDDFBFCFF))
-                        .padding(horizontal = 9.dp, vertical = 10.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    dockApps.forEach { app ->
-                        AppTile(
-                            app = app,
-                            compact = true,
-                            iconSize = 48f,
-                            showLabel = false,
-                            inHome = app.packageName in homePackages,
-                            inDock = true,
-                            onClick = { activity.launchApp(app.packageName) },
-                            onToggleHome = { toggleHome(app) },
-                            onToggleDock = { toggleDock(app) },
-                            onMove = { delta -> moveBy(app, delta) },
-                            onAppInfo = { activity.openAppInfo(app.packageName) },
-                            onUninstall = { activity.uninstallApp(app.packageName) }
-                        )
-                    }
-                    if (dockApps.size < 4) {
-                        Box(
-                            Modifier.size(48.dp).clip(RoundedCornerShape(16.dp))
-                                .background(MaterialTheme.colorScheme.onSurface.copy(.08f))
-                                .clickable {
-                                    scope.launch { pager.animateScrollToPage(homePageCount) }
-                                },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(Icons.Default.Add, "Add dock app", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                    if (dockApps.isEmpty()) {
-                        Text("Pin apps to your dock", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-                if (activity.gestureNavigationEnabled) {
-                    Box(
-                        Modifier.padding(top = 12.dp)
-                            .width(108.dp).height(5.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.onBackground.copy(.82f))
-                    )
-                }
-            }
+            MacDesktopSurface(
+                apps = apps,
+                homePackages = homePackages,
+                dockPackages = dockPackages,
+                darkMode = darkMode,
+                widgetHost = widgetHost,
+                widgetIds = widgetIds,
+                activity = activity,
+                onSettings = { sheet = "settings" },
+                onControlCenter = { sheet = "control" },
+                onAddWidget = onAddWidget,
+                onRemoveWidget = activity::removeWidget,
+                onToggleHome = ::toggleHome,
+                onToggleDock = ::toggleDock
+            )
         }
     }
 
