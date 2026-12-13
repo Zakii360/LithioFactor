@@ -13,6 +13,8 @@ LithioFactor is an independent Android home-screen launcher built with Kotlin an
 
 - Horizontal home-screen paging with the searchable App Library as the final page
 - Installed-app discovery, Android app icons and launch intents
+- A visible app-drawer launcher entry plus the Android default Home-role entry
+- LithioFactor adaptive launcher icon, supplied-color wordmark and branded Android 12+ splash screen
 - Basic automatic App Library grouping by app name and package
 - Persistent Home visibility, app order and a four-slot dock
 - Long-press and drag app icons to reorder them; app options also allow Home/Dock pinning
@@ -25,7 +27,7 @@ LithioFactor is an independent Android home-screen launcher built with Kotlin an
 - Native Android `AppWidgetHost` picker, provider configuration and persisted widget IDs
 - Remove widgets from the home screen
 - Import an installed icon pack's `appfilter.xml` mappings by selecting the XML and entering its package name
-- The app icon is intentionally awaiting the LithioFactor logo. No Apple logo, Apple font file or Apple artwork is bundled. Typography and emoji use Android platform resources.
+- The adaptive app icon and horizontal wordmark are built from the supplied LithioFactor logo. No Apple logo, Apple font file or Apple artwork is bundled. Typography and emoji use Android platform resources.
 
 ## Control Center
 

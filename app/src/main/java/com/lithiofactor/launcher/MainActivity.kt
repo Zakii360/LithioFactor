@@ -52,6 +52,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -463,8 +464,13 @@ private fun LithioFactorLauncher(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Column {
-                            Text("LithioFactor", color = Color(0xFFB8BBC6), fontSize = 13.sp)
+                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Image(
+                                painter = painterResource(R.drawable.lithiofactor_wordmark),
+                                contentDescription = "LithioFactor",
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.width(148.dp).height(22.dp)
+                            )
                             Text("Your space", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.SemiBold)
                         }
                         Row {
