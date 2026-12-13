@@ -117,16 +117,21 @@ class MainActivity : ComponentActivity() {
         var configuring = false
         if (result.resultCode == Activity.RESULT_OK && id != -1) {
             val info = AppWidgetManager.getInstance(this).getAppWidgetInfo(id)
-            if (info?.configure != null) {
-                val configure = Intent(AppWidgetManager.ACTION_APPWIDGET_CONFIGURE).apply {
-                    component = info.configure
-                    putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+            when {
+                info == null -> {
+                    widgetHost.deleteAppWidgetId(id)
+                    Toast.makeText(this, "Android did not return a valid widget provider.", Toast.LENGTH_SHORT).show()
                 }
-                pendingWidgetId = id
-                widgetConfiguration.launch(configure)
-                configuring = true
-            } else {
-                saveWidgetId(id)
+                info.configure != null -> {
+                    val configure = Intent(AppWidgetManager.ACTION_APPWIDGET_CONFIGURE).apply {
+                        component = info.configure
+                        putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+                    }
+                    pendingWidgetId = id
+                    widgetConfiguration.launch(configure)
+                    configuring = true
+                }
+                else -> saveWidgetId(id)
             }
         } else if (id != -1) {
             widgetHost.deleteAppWidgetId(id)

@@ -39,7 +39,15 @@ class IslandNotificationListener : NotificationListenerService() {
 
     private val controllerCallback = object : MediaController.Callback() {
         override fun onMetadataChanged(metadata: MediaMetadata?) = publishBestContent()
-        override fun onPlaybackStateChanged(state: PlaybackState?) = publishBestContent()
+        override fun onPlaybackStateChanged(state: PlaybackState?) {
+            if (state?.state != PlaybackState.STATE_PLAYING &&
+                state?.state != PlaybackState.STATE_BUFFERING &&
+                state?.state != PlaybackState.STATE_CONNECTING
+            ) {
+                refreshActiveSessions()
+            }
+            publishBestContent()
+        }
         override fun onSessionDestroyed() {
             setActiveController(null)
             publishBestContent()

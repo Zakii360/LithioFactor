@@ -36,13 +36,14 @@ class IslandOverlayService : Service() {
     private var detailView: TextView? = null
     private var countView: TextView? = null
     private var mediaControls: LinearLayout? = null
+    private var playPauseButton: TextView? = null
+    private var resizeAnimator: ValueAnimator? = null
     private var expanded = false
     private var isMedia = false
     private var isPlaying = false
     private var notificationCount = 0
     private var latestTitle = "LithioFactor"
     private var latestDetail = "Your live activities appear here"
-    private var resizeAnimator: ValueAnimator? = null
 
     private val updates = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -200,7 +201,8 @@ class IslandOverlayService : Service() {
             setPadding(0, dp(4), 0, 0)
         }
         controls.addView(mediaButton("Previous", "‹"), LinearLayout.LayoutParams(0, dp(34), 1f))
-        controls.addView(mediaButton("Play or pause", "Ⅱ"), LinearLayout.LayoutParams(0, dp(34), 1f))
+        playPauseButton = mediaButton("Play or pause", "Ⅱ")
+        controls.addView(playPauseButton, LinearLayout.LayoutParams(0, dp(34), 1f))
         controls.addView(mediaButton("Next", "›"), LinearLayout.LayoutParams(0, dp(34), 1f))
 
         container.addView(header, LinearLayout.LayoutParams(-1, -2))
@@ -212,10 +214,8 @@ class IslandOverlayService : Service() {
         mediaControls = controls
         pill = container
 
-        val statusBarId = resources.getIdentifier("status_bar_height", "dimen", "android")
-        val statusBarHeight = if (statusBarId > 0) resources.getDimensionPixelSize(statusBarId) else dp(24)
         val params = WindowManager.LayoutParams(
-            dp(146),
+            pillWidth(expanded),
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
@@ -224,8 +224,12 @@ class IslandOverlayService : Service() {
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-            y = statusBarHeight + dp(7)
+            y = dp(5)
             horizontalMargin = 0.0f
+            if (Build.VERSION.SDK_INT >= 28) {
+                layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
         }
         runCatching { windowManager.addView(container, params) }
             .onFailure { stopSelf() }
@@ -274,7 +278,7 @@ class IslandOverlayService : Service() {
         mediaControls?.visibility = if (expanded && isMedia) View.VISIBLE else View.GONE
         val view = pill ?: return
         val params = view.layoutParams as? WindowManager.LayoutParams ?: return
-        val targetWidth = dp(if (expanded) 310 else 146)
+        val targetWidth = pillWidth(expanded)
         resizeAnimator?.cancel()
         if (!animate) {
             params.width = targetWidth
@@ -295,6 +299,10 @@ class IslandOverlayService : Service() {
     private fun updatePill() {
         titleView?.text = latestTitle
         detailView?.text = latestDetail
+        playPauseButton?.apply {
+            text = if (isPlaying) "Ⅱ" else "▶"
+            contentDescription = if (isPlaying) "Pause playback" else "Resume playback"
+        }
         countView?.text = if (notificationCount > 0) {
             if (notificationCount > 9) "9+" else notificationCount.toString()
         } else if (isMedia) {
@@ -304,18 +312,27 @@ class IslandOverlayService : Service() {
         mediaControls?.visibility = if (expanded && isMedia) View.VISIBLE else View.GONE
         val view = pill ?: return
         val params = view.layoutParams as? WindowManager.LayoutParams ?: return
-        params.width = dp(if (expanded) 310 else 146)
-        runCatching { windowManager.updateViewLayout(view, params) }
+        if (resizeAnimator?.isRunning != true) {
+            params.width = pillWidth(expanded)
+            runCatching { windowManager.updateViewLayout(view, params) }
+        }
     }
 
     private fun openLatestNotification() {
         runCatching { IslandNotificationListener.latestNotificationIntent?.send() }
     }
 
+    private fun pillWidth(expand: Boolean): Int {
+        val desired = dp(if (expand) 310 else 146)
+        val maximum = (resources.displayMetrics.widthPixels - dp(24)).coerceAtLeast(dp(120))
+        return desired.coerceAtMost(maximum)
+    }
+
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     override fun onDestroy() {
         resizeAnimator?.cancel()
+        playPauseButton = null
         runCatching { unregisterReceiver(updates) }
         pill?.let { runCatching { windowManager.removeView(it) } }
         pill = null
