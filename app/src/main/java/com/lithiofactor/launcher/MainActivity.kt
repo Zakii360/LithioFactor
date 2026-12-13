@@ -17,6 +17,8 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -38,6 +40,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,17 +50,21 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 class MainActivity : ComponentActivity() {
     private lateinit var widgetHost: AppWidgetHost
@@ -67,18 +74,41 @@ class MainActivity : ComponentActivity() {
     private var pendingWidgetId = -1
     private var torchEnabled = false
 
+    private val widgetConfiguration = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val id = pendingWidgetId
+        if (result.resultCode == Activity.RESULT_OK && id != -1) {
+            saveWidgetId(id)
+        } else if (id != -1) {
+            widgetHost.deleteAppWidgetId(id)
+        }
+        pendingWidgetId = -1
+    }
+
     private val widgetPicker = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
         val returnedId = result.data?.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, -1) ?: -1
         val id = if (returnedId != -1) returnedId else pendingWidgetId
+        var configuring = false
         if (result.resultCode == Activity.RESULT_OK && id != -1) {
-            if (!widgetIds.contains(id)) widgetIds.add(id)
-            saveWidgetIds()
+            val info = AppWidgetManager.getInstance(this).getAppWidgetInfo(id)
+            if (info?.configure != null) {
+                val configure = Intent(AppWidgetManager.ACTION_APPWIDGET_CONFIGURE).apply {
+                    component = info.configure
+                    putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+                }
+                pendingWidgetId = id
+                widgetConfiguration.launch(configure)
+                configuring = true
+            } else {
+                saveWidgetId(id)
+            }
         } else if (id != -1) {
             widgetHost.deleteAppWidgetId(id)
         }
-        pendingWidgetId = -1
+        if (!configuring) pendingWidgetId = -1
     }
 
     private val iconPackPicker = registerForActivityResult(
@@ -158,6 +188,11 @@ class MainActivity : ComponentActivity() {
         getSharedPreferences("widgets", MODE_PRIVATE).edit()
             .putString("ids", widgetIds.joinToString(","))
             .apply()
+    }
+
+    private fun saveWidgetId(id: Int) {
+        if (!widgetIds.contains(id)) widgetIds.add(id)
+        saveWidgetIds()
     }
 
     private fun addWidget() {
@@ -368,16 +403,20 @@ private fun LithioFactorLauncher(
         HomeLayoutStore.saveDock(context, dockPackages)
     }
 
-    fun moveEarlier(app: LauncherApp) {
-        val mutable = order.toMutableList()
-        val index = mutable.indexOf(app.packageName)
-        if (index > 0) {
-            val item = mutable.removeAt(index)
-            mutable.add(index - 1, item)
-            order = mutable
-            HomeLayoutStore.saveOrder(context, order)
-        }
+    fun moveBy(app: LauncherApp, delta: Int) {
+        if (delta == 0) return
+        val homeOrder = order.filter { it in homePackages }.toMutableList()
+        val index = homeOrder.indexOf(app.packageName)
+        if (index < 0) return
+        val destination = (index + delta).coerceIn(0, homeOrder.lastIndex)
+        if (destination == index) return
+        val item = homeOrder.removeAt(index)
+        homeOrder.add(destination, item)
+        order = homeOrder + order.filterNot { it in homePackages }
+        HomeLayoutStore.saveOrder(context, order)
     }
+
+    fun moveEarlier(app: LauncherApp) = moveBy(app, -1)
 
     val homeApps = order.mapNotNull { pkg -> apps.firstOrNull { it.packageName == pkg } }
         .filter { it.packageName in homePackages }
@@ -480,7 +519,8 @@ private fun LithioFactorLauncher(
                                 inDock = app.packageName in dockPackages,
                                 onToggleHome = { toggleHome(app) },
                                 onToggleDock = { toggleDock(app) },
-                                onMoveEarlier = { moveEarlier(app) }
+                                onMoveEarlier = { moveEarlier(app) },
+                                onMoveByDelta = { delta -> moveBy(app, delta) }
                             )
                         }
                     }
@@ -521,7 +561,8 @@ private fun LithioFactorLauncher(
                                     inDock = app.packageName in dockPackages,
                                     onToggleHome = { toggleHome(app) },
                                     onToggleDock = { toggleDock(app) },
-                                    onMoveEarlier = { moveEarlier(app) }
+                                    onMoveEarlier = { moveEarlier(app) },
+                                    onMoveByDelta = { delta -> moveBy(app, delta) }
                                 )
                             }
                         }
@@ -548,7 +589,8 @@ private fun LithioFactorLauncher(
                     inDock = true,
                     onToggleHome = { toggleHome(app) },
                     onToggleDock = { toggleDock(app) },
-                    onMoveEarlier = { moveEarlier(app) }
+                    onMoveEarlier = { moveEarlier(app) },
+                    onMoveByDelta = {}
                 )
             }
             if (dockPackages.isEmpty()) {
@@ -770,13 +812,46 @@ private fun AppTile(
     inDock: Boolean,
     onToggleHome: () -> Unit,
     onToggleDock: () -> Unit,
-    onMoveEarlier: () -> Unit
+    onMoveEarlier: () -> Unit,
+    onMoveByDelta: (Int) -> Unit
 ) {
     var menuOpen by remember { mutableStateOf(false) }
+    val density = LocalDensity.current
+    val moveCallback by rememberUpdatedState(onMoveByDelta)
+    val dragModifier = if (!compact && inHome) {
+        Modifier.pointerInput(app.packageName) {
+            var dragged = Offset.Zero
+            detectDragGesturesAfterLongPress(
+                onDragStart = { dragged = Offset.Zero },
+                onDragCancel = { dragged = Offset.Zero },
+                onDragEnd = {
+                    val cellWidth = with(density) { 82.dp.toPx() }
+                    val cellHeight = with(density) { 98.dp.toPx() }
+                    var delta = (dragged.y / cellHeight).roundToInt() * 4 +
+                        (dragged.x / cellWidth).roundToInt()
+                    if (delta == 0 && (abs(dragged.x) + abs(dragged.y)) > with(density) { 28.dp.toPx() }) {
+                        delta = if (abs(dragged.x) > abs(dragged.y)) {
+                            if (dragged.x > 0) 1 else -1
+                        } else {
+                            if (dragged.y > 0) 4 else -4
+                        }
+                    }
+                    if (delta != 0) moveCallback(delta.coerceIn(-23, 23))
+                    dragged = Offset.Zero
+                },
+                onDrag = { change, amount ->
+                    dragged += amount
+                    change.consume()
+                }
+            )
+        }
+    } else Modifier
+
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier.width(if (compact) 78.dp else 70.dp)
-            .combinedClickable(onClick = onClick, onLongClick = { menuOpen = true })
+            .clickable(onClick = onClick)
+            .then(dragModifier)
     ) {
         Image(
             bitmap = app.icon,
@@ -786,14 +861,31 @@ private fun AppTile(
                 .clip(RoundedCornerShape(if (compact) 14.dp else 17.dp))
         )
         if (!compact || !inDock) {
-            Spacer(Modifier.height(5.dp))
-            Text(
-                app.name,
-                color = Color.White,
-                fontSize = if (compact) 10.sp else 11.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            Spacer(Modifier.height(4.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    app.name,
+                    modifier = Modifier.weight(1f),
+                    color = Color.White,
+                    fontSize = if (compact) 10.sp else 11.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                IconButton(
+                    onClick = { menuOpen = true },
+                    modifier = Modifier.size(20.dp)
+                ) {
+                    Icon(
+                        Icons.Default.MoreVert,
+                        contentDescription = "App options",
+                        tint = Color.White.copy(.7f),
+                        modifier = Modifier.size(15.dp)
+                    )
+                }
+            }
         }
         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
             DropdownMenuItem(
