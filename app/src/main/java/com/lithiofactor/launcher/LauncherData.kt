@@ -88,7 +88,7 @@ object HomeLayoutStore {
             saveDock(context, initial)
             return initial
         }
-        return saved.split("|").filter(String::isNotBlank).distinct().take(4)
+        return saved.split("|").filter(String::isNotBlank).filter(order::contains).distinct().take(4)
     }
 
     fun saveOrder(context: Context, value: List<String>) {
