@@ -47,9 +47,9 @@ The island displays notification and media-session metadata. Android does not ex
 
 ## Updates and releases
 
-The in-app updater checks the public GitHub Releases endpoint, downloads the latest APK asset, and hands installation to Android's package installer. The user must allow LithioFactor to install unknown apps. A published GitHub Release must contain an APK for the updater to find one.
+The in-app updater checks the public GitHub Releases endpoint, downloads the latest APK asset, and hands installation to Android's package installer. The user must allow LithioFactor to install unknown apps. A published GitHub Release must contain an APK for the updater to find one. The release workflow derives the Android version name and monotonically increasing version code from the `vMAJOR.MINOR.PATCH` tag.
 
-The release workflow runs when a version tag such as `v0.1.0` is pushed. It uses these repository Actions secrets:
+The release workflow runs when a version tag such as `v0.1.0` is pushed. The debug CI workflow also uploads a `LithioFactor-debug` APK artifact for 14 days after a successful build. The release workflow uses these repository Actions secrets:
 
 - `ANDROID_KEYSTORE_BASE64`
 - `ANDROID_KEYSTORE_PASSWORD`

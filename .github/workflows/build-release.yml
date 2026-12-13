@@ -31,6 +31,28 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      - name: Derive Android version from release tag
+        shell: bash
+        run: |
+          tag="$GITHUB_REF_NAME"
+          if [[ ! "$tag" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+            echo "::error::Release tags must use vMAJOR.MINOR.PATCH format (for example v0.1.0)."
+            exit 1
+          fi
+
+          major="${BASH_REMATCH[1]}"
+          minor="${BASH_REMATCH[2]}"
+          patch="${BASH_REMATCH[3]}"
+          version_code=$((major * 1000000 + minor * 1000 + patch))
+
+          if (( minor > 999 || patch > 999 || version_code < 1 || version_code > 2100000000 )); then
+            echo "::error::Version components are outside the supported range."
+            exit 1
+          fi
+
+          echo "VERSION_NAME=${tag#v}" >> "$GITHUB_ENV"
+          echo "VERSION_CODE=$version_code" >> "$GITHUB_ENV"
+
       - name: Validate signing secrets
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
