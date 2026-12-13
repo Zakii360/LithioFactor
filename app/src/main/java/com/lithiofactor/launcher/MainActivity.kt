@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.DownloadManager
 import android.appwidget.AppWidgetHost
 import android.appwidget.AppWidgetManager
+import android.app.role.RoleManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
@@ -68,6 +69,11 @@ import kotlin.math.roundToInt
 
 class MainActivity : ComponentActivity() {
     private lateinit var widgetHost: AppWidgetHost
+    var gestureNavigationEnabled by mutableStateOf(false)
+        private set
+    private val homeRoleRequest = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {}
     private val widgetIds = mutableStateListOf<Int>()
     var selectedIconPackUri by mutableStateOf<Uri?>(null)
         private set
@@ -171,6 +177,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        gestureNavigationEnabled =
+            Settings.Secure.getInt(contentResolver, "navigation_mode", 0) == 2
         if (getSharedPreferences("island", MODE_PRIVATE).getBoolean("enabled", false) &&
             Settings.canDrawOverlays(this)
         ) {
@@ -249,6 +257,15 @@ class MainActivity : ComponentActivity() {
             manager.setTorchMode(cameraId, torchEnabled)
         }.onFailure {
             Toast.makeText(this, it.message ?: "Unable to toggle flashlight.", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    fun requestHomeRole() {
+        val roles = getSystemService(RoleManager::class.java)
+        if (roles.isRoleAvailable(RoleManager.ROLE_HOME) && !roles.isRoleHeld(RoleManager.ROLE_HOME)) {
+            homeRoleRequest.launch(roles.createRequestRoleIntent(RoleManager.ROLE_HOME))
+        } else {
+            startSystemSettings(Intent(Settings.ACTION_HOME_SETTINGS))
         }
     }
 
@@ -422,9 +439,7 @@ private fun LithioFactorLauncher(
         .filter { it.packageName in homePackages }
     val pages = maxOf(1, (homeApps.size + 23) / 24)
     val pager = rememberPagerState(pageCount = { pages + 1 })
-    val gestureNavigation = remember {
-        Settings.Secure.getInt(context.contentResolver, "navigation_mode", 0) == 2
-    }
+    val gestureNavigation = activity.gestureNavigationEnabled
 
     Box(Modifier.fillMaxSize().background(Color(0xFF08090D))) {
         HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
@@ -626,8 +641,8 @@ private fun LithioFactorLauncher(
                         Text("4. For the gesture indicator, enable gesture navigation in System → Gestures → Navigation mode.")
                         Text("Android 13+: sideloaded apps may require App info → ⋮ → Allow restricted settings before enabling notification access.")
                         Text(if (gestureNavigation) "Gesture navigation detected." else "Three-button or non-gesture navigation detected.")
-                        TextButton(onClick = { activity.startSystemSettings(Intent(Settings.ACTION_HOME_SETTINGS)) }) {
-                            Text("Default Home settings")
+                        TextButton(onClick = activity::requestHomeRole) {
+                            Text("Set as default Home app")
                         }
                         TextButton(onClick = { activity.startSystemSettings(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }) {
                             Text("Notification access")
@@ -688,14 +703,21 @@ private fun LithioFactorLauncher(
                             showSettings = false
                             showControlCenter = true
                         }
-                        val islandEnabled = context.getSharedPreferences("island", 0).getBoolean("enabled", false)
+                        var islandEnabled by remember {
+                            mutableStateOf(context.getSharedPreferences("island", 0).getBoolean("enabled", false))
+                        }
                         SettingRow(
                             if (islandEnabled) "Disable Dynamic Island" else "Enable Dynamic Island",
                             "Floating live activity and notification pill",
                             Icons.Default.Circle
                         ) {
-                            if (islandEnabled && Settings.canDrawOverlays(context)) activity.disableIsland()
-                            else activity.enableIsland()
+                            if (islandEnabled && Settings.canDrawOverlays(context)) {
+                                activity.disableIsland()
+                                islandEnabled = false
+                            } else {
+                                activity.enableIsland()
+                                islandEnabled = true
+                            }
                         }
                         SettingRow("Notification access", "Allow notification metadata for live cards", Icons.Default.Notifications) {
                             activity.startSystemSettings(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
