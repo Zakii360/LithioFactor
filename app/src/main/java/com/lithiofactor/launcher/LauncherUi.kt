@@ -840,32 +840,33 @@ private fun AppTile(
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     val size = (if (compact) iconSize * .83f else iconSize).coerceIn(38f, 76f)
-    Column(
-        Modifier.fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .combinedClickable(onClick = onClick, onLongClick = { menuOpen = true })
-            .padding(vertical = if (compact) 0.dp else 3.dp, horizontal = 2.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Image(
-            bitmap = app.icon,
-            contentDescription = app.name,
-            contentScale = ContentScale.Fit,
-            modifier = Modifier.size(size.dp).clip(RoundedCornerShape((size * .27f).dp))
-        )
-        if (showLabel) {
-            Spacer(Modifier.height(6.dp))
-            Text(
-                app.name,
-                color = MaterialTheme.colorScheme.onBackground,
-                fontSize = if (compact) 10.sp else 11.sp,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+    Box {
+        Column(
+            Modifier.fillMaxWidth()
+                .clip(RoundedCornerShape(18.dp))
+                .combinedClickable(onClick = onClick, onLongClick = { menuOpen = true })
+                .padding(vertical = if (compact) 0.dp else 3.dp, horizontal = 2.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Image(
+                bitmap = app.icon,
+                contentDescription = app.name,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.size(size.dp).clip(RoundedCornerShape((size * .27f).dp))
             )
+            if (showLabel) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    app.name,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    fontSize = if (compact) 10.sp else 11.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
-    }
-    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
         DropdownMenuItem(text = { Text(if (inHome) "Remove from Home" else "Add to Home") }, onClick = { onToggleHome(); menuOpen = false })
         DropdownMenuItem(text = { Text(if (inDock) "Remove from Dock" else "Add to Dock") }, onClick = { onToggleDock(); menuOpen = false })
         if (inHome) {
@@ -874,6 +875,7 @@ private fun AppTile(
         }
         DropdownMenuItem(text = { Text("App info") }, onClick = { onAppInfo(); menuOpen = false })
         DropdownMenuItem(text = { Text("Uninstall") }, onClick = { onUninstall(); menuOpen = false })
+        }
     }
 }
 
